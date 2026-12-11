@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하늘선 — 대기질로 시간표를 고치는 학교 도구</title>
+<style>
+  :root{
+    --ink:#12181f; --muted:#5c6b7a; --line:#dde5ec; --bg:#f5f8fb; --card:#fff;
+    --good:#1f8a54; --ok:#3f7d3a; --caution:#b26a00; --avoid:#b3261e; --accent:#1a5fb4;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  header{background:#0f2438;color:#fff;padding:22px 20px 18px}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 18px}
+  header h1{margin:0 0 4px;font-size:24px;letter-spacing:-.4px}
+  header p{margin:0;color:#bfd4e6;font-size:14px}
+  .notice{max-width:1040px;margin:14px auto 0;background:#fff6e5;border:1px solid #f0dcb0;color:#6b4c00;border-radius:10px;padding:9px 12px;font-size:13px}
+  main{padding:18px 0 60px}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .card h2{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .card h2 .num{background:#eaf1f8;color:var(--accent);border-radius:6px;font-size:12px;padding:2px 7px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:#fff;padding:8px 12px}
+  button:hover{border-color:#b9c9d8}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.ghost{background:#f2f6fa}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:7px 11px;background:#fff;font-size:13px}
+  .seg button[aria-pressed="true"]{background:#0f2438;color:#fff}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+  th{font-weight:600;color:var(--muted);font-size:12.5px}
+  select{font:inherit;padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:#fff}
+  .chart{display:flex;align-items:flex-end;gap:5px;height:132px;margin:6px 0 4px}
+  .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+  .bar .fill{width:100%;min-height:5px;border-radius:5px 5px 0 0;background:#b9d0e6;transition:height .25s}
+  .bar .hr{font-size:11px;color:var(--muted)}
+  .bar.good .fill{background:var(--good)} .bar.ok .fill{background:#6aa84f}
+  .bar.caution .fill{background:#e0a020} .bar.avoid .fill{background:var(--avoid)}
+  .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600}
+  .pill.good{background:#e3f4ea;color:#0d6b3f} .pill.ok{background:#eaf5e5;color:#37652f}
+  .pill.caution{background:#fdf1d8;color:#8a5200} .pill.avoid{background:#fbe6e4;color:#8f1d17}
+  .verdict{border-radius:12px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);background:#f8fbfe}
+  .verdict strong{font-size:15px}
+  ul.slots{list-style:none;margin:0;padding:0}
+  ul.slots li{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+  ul.slots li .act{font-size:12.5px;color:var(--muted)}
+  .kbd{font-family:ui-monospace,monospace;background:#eef3f8;border-radius:5px;padding:1px 5px;font-size:12px}
+  textarea{width:100%;min-height:104px;font-family:ui-monospace,monospace;font-size:12.5px;border:1px solid var(--line);border-radius:9px;padding:9px;background:#fbfdff}
+  .muted{color:var(--muted);font-size:13px}
+  .tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+  .tabs button{border-radius:999px;font-size:13px;padding:7px 13px;background:#fff}
+  .tabs button[aria-pressed="true"]{background:#0f2438;color:#fff;border-color:#0f2438}
+  .panel[hidden]{display:none}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13.5px}
+  .kv dt{color:var(--muted)} .kv dd{margin:0}
+  footer{padding:26px 0;color:var(--muted);font-size:12.5px;text-align:center}
+  .copybox{background:#f4f8fc;border:1px dashed #b9cde0;border-radius:10px;padding:11px;white-space:pre-wrap;font-size:13.5px}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+  @media print{header,.tabs,#editorCard,#dataCard,footer,.noprint{display:none!important}.card{border:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>하늘선 <span style="font-size:13px;font-weight:400;color:#9fc0da">Skyline</span></h1>
+    <p>오늘의 대기질 수치를 시간표 위에 올려, 야외 활동을 어디로 옮기고 언제 환기할지 정해 주는 학교용 도구입니다.</p>
+  </div>
+</header>
+<div class="notice wrap">이 화면의 기본 데이터는 <strong>예시 값</strong>입니다. 실제 운영에는 AirKorea(에어코리아)에서 받은 시간별 측정값을 아래 ‘자료’ 칸에 붙여 넣으면 그 값으로 다시 계산합니다. 이 도구는 교육·기획용이며 의학적 판단을 대신하지 않습니다.</div>
+
+<main class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-pressed="true" data-tab="plan">오늘의 계획</button>
+    <button role="tab" aria-pressed="false" data-tab="editor">시간표 고치기</button>
+    <button role="tab" aria-pressed="false" data-tab="data">자료 넣기</button>
+    <button role="tab" aria-pressed="false" data-tab="about">근거와 기준</button>
+  </div>
+
+  <section class="panel" id="panel-plan">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2><span class="num">1</span> 하루 흐름</h2>
+          <div class="chart" id="chart" aria-label="시간별 야외활동 적합도"></div>
+          <div class="legend">
+            <span><span class="dot" style="background:#1f8a54"></span>80점 이상 하기 좋음</span>
+            <span><span class="dot" style="background:#6aa84f"></span>60~79 무난</span>
+            <span><span class="dot" style="background:#e0a020"></span>40~59 짧게만</span>
+            <span><span class="dot" style="background:#b3261e"></span>40 미만 피함</span>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h2><span class="num">2</span> 시간표별 결론</h2>
+          <div class="verdict" id="verdict"></div>
+          <ul class="slots" id="slots"></ul>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2><span class="num">3</span> 오늘의 지침</h2>
+          <p id="guidance" style="margin:0 0 10px"></p>
+          <div class="kv" id="worstInfo"></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h2><span class="num">4</span> 학급 알림 문구</h2>
+          <div class="copybox" id="notif"></div>
+          <div class="row noprint" style="margin-top:10px">
+            <button class="primary" id="copyBtn">문구 복사</button>
+            <button class="ghost" id="printBtn">카드 인쇄</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-editor" hidden>
+    <div class="card" id="editorCard">
+      <h2>시간표</h2>
+      <p class="muted">교시와 시각, 활동 강도를 바꾸면 오른쪽 결과가 바로 다시 계산됩니다. 야외·체육 시간만 옮길 곳을 찾습니다.</p>
+      <table>
+        <thead><tr><th>교시</th><th>시각</th><th>활동</th><th></th></tr></thead>
+        <tbody id="ttBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px">
+        <button id="addRow">+ 칸 추가</button>
+        <button id="resetTt" class="ghost">기본 시간표로</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-data" hidden>
+    <div class="card" id="dataCard">
+      <h2>측정값</h2>
+      <div class="row" style="margin-bottom:10px">
+        <div class="seg" id="srcSeg">
+          <button data-src="sample" aria-pressed="true">예시 데이터</button>
+          <button data-src="csv" aria-pressed="false">직접 붙여넣기</button>
+        </div>
+        <span class="muted" id="srcLabel"></span>
+      </div>
+      <p class="muted">형식: <span class="kbd">시각,PM-10,PM-2.5,오존</span> — 예: <span class="kbd">9,44,22,0.019</span>. 머리글 줄은 자동으로 건너뜁니다. 농도는 ㎍/㎥, 오존은 ppm입니다.</p>
+      <textarea id="csvInput" spellcheck="false" aria-label="측정값 붙여넣기"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="applyCsv">이 값으로 계산</button>
+        <button class="ghost" id="loadSample">예시 값 불러오기</button>
+        <span id="csvMsg" class="muted"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-about" hidden>
+    <div class="card">
+      <h2>계산 방식</h2>
+      <p>야외 노출은 세 오염물질의 <strong>등급</strong>을 가중 평균한 뒤 활동 강도를 곱해 0~1로 만들고, 100에서 빼 적합도 점수로 씁니다.</p>
+      <dl class="kv">
+        <dt>가중치</dt><dd>초미세먼지 0.45 · 미세먼지 0.35 · 오존 0.20</dd>
+        <dt>활동 강도</dt><dd>실내 0.25 · 창가 0.55 · 야외 1.0 · 격한 운동 1.45</dd>
+        <dt>등급 기준</dt><dd>PM-10 30/80/150 · PM-2.5 15/35/75 · O₃ 0.030/0.090/0.150</dd>
+        <dt>시간 이동</dt><dd>요청한 시각 ±2시간 안에서 옮길 곳을 찾고, 점수가 같으면 원래 시각을 택합니다(멀수록 0.5점 감점).</dd>
+        <dt>환기</dt><dd>하루 중 적합도가 가장 높은 두 시간을 고릅니다.</dd>
+      </dl>
+      <p class="muted" style="margin-top:12px">등급 기준은 환경부 대기질 지수(AirKorea) 4단계를 따랐습니다. 학교 상황(학생 수, 실내 공기청정기 유무 등)은 반영하지 않으므로, 최종 결정은 담당 교사가 합니다.</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>만든 사람과 쓰임</h2>
+      <p class="muted">2026년 unihacks 출품작. 한지유(포항)가 만들었습니다. 화면 하나로 끝나도록 외부 서버 없이 동작하고, 자료를 넣지 않아도 예시 값으로 전 과정을 확인할 수 있습니다.</p>
+    </div>
+  </section>
+</main>
+
+<footer>하늘선 · 대기질 기반 학교 활동 계획 도구 · 데이터는 이 브라우저 안에서만 계산됩니다.</footer>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+  var E = window.SkyEngine;
+  var state = { hours: E.parseCsv(E.SAMPLE.hours.map(function(h){return [h.hour,h.pm10v,h.pm25v,h.o3v].join(',');}).join('\n')), timetable: E.DEFAULT_TIMETABLE.map(function(s){return Object.assign({},s);}), src:'sample' };
+  var $ = function(id){ return document.getElementById(id); };
+
+  function renderChart(plan){
+    var max = 100;
+    $('chart').innerHTML = plan.dayScores.map(function(d){
+      var b = E.band(d.score);
+      var h = Math.max(6, Math.round(d.score / max * 100));
+      return '<div class="bar '+b.key+'" title="'+d.hour+'시 · '+d.score+'점"><span style="font-size:10px;color:#5c6b7a">'+d.score+'</span><div class="fill" style="height:'+h+'%"></div><span class="hr">'+d.hour+'</span></div>';
+    }).join('');
+  }
+
+  function actionLabel(a){
+    return a==='move' ? '시간 이동' : a==='indoor' ? '실내로 변경' : a==='cancel' ? '취소' : '그대로';
+  }
+
+  function renderSlots(plan){
+    $('slots').innerHTML = plan.slots.map(function(s){
+      var b = s.score !== undefined ? E.band(s.score) : null;
+      var right = s.action==='keep' ? '<span class="pill good">그대로</span>' :
+                  s.action==='move' ? '<span class="pill caution">'+s.slot.hour+'시 → '+s.recommendedHour+'시</span>' :
+                  s.action==='indoor' ? '<span class="pill avoid">실내 종목</span>' :
+                  '<span class="pill avoid">취소</span>';
+      return '<li><div><strong>'+s.slot.label+'</strong> <span class="act">'+s.slot.hour+'시 · '+s.activity.label+'</span><div class="act">'+s.note+'</div></div><div style="text-align:right">'+right+(b?'<div class="act">'+s.score+'점 · '+b.label+'</div>':'')+'</div></li>';
+    }).join('');
+  }
+
+  function render(plan){
+    renderChart(plan);
+    var worstSlot = plan.slots.filter(function(s){return s.action!=='keep';}).length;
+    var tone = worstSlot===0 ? 'good' : (plan.averageScore>=60?'caution':'avoid');
+    $('verdict').innerHTML = '<strong>' + (worstSlot===0 ? '오늘은 시간표를 그대로 써도 됩니다.' : '바꿀 곳이 ' + worstSlot + '군데 있습니다.') + '</strong><div class="muted">하루 평균 적합도 ' + plan.averageScore + '점 · 환기 추천 ' + plan.ventilation.map(function(v){return v.hour+'시';}).join(', ') + '</div>';
+    $('verdict').className = 'verdict';
+    renderSlots(plan);
+    $('guidance').textContent = plan.headline || '측정값이 없어 지침을 만들 수 없습니다.';
+    if (plan.worst){
+      $('worstInfo').innerHTML = '<dt>가장 나쁜 항목</dt><dd>' + plan.worst.label + '</dd>' +
+        '<dt>등급</dt><dd><span class="pill '+(['good','ok','caution','avoid'][plan.worst.grade-1])+'">' + E.GRADE_LABEL[plan.worst.grade-1] + '</span></dd>' +
+        '<dt>환기 시간</dt><dd>' + plan.ventilation.map(function(v){return v.hour+'시('+v.score+'점)';}).join(' · ') + '</dd>';
+    }
+    $('notif').textContent = E.notificationText(plan, '오늘');
+    window.__plan = plan;
+  }
+
+  function recompute(){
+    var plan = E.buildPlan(state.hours, state.timetable, {window:2});
+    render(plan);
+  }
+
+  function renderTimetable(){
+    $('ttBody').innerHTML = state.timetable.map(function(s, i){
+      var opts = Object.keys(E.ACTIVITY).map(function(k){
+        return '<option value="'+k+'"'+(s.activity===k?' selected':'')+'>'+E.ACTIVITY[k].label+'</option>';
+      }).join('');
+      var hours = '';
+      for (var h=7; h<=21; h++) hours += '<option value="'+h+'"'+(s.hour===h?' selected':'')+'>'+h+'시</option>';
+      return '<tr><td><input data-i="'+i+'" data-f="label" value="'+s.label.replace(/"/g,'&quot;')+'" style="width:100%;font:inherit;border:1px solid #dde5ec;border-radius:7px;padding:5px 6px"></td>'+
+             '<td><select data-i="'+i+'" data-f="hour">'+hours+'</select></td>'+
+             '<td><select data-i="'+i+'" data-f="activity">'+opts+'</select></td>'+
+             '<td><button class="ghost" data-del="'+i+'" aria-label="삭제">×</button></td></tr>';
+    }).join('');
+  }
+
+  $('ttBody').addEventListener('change', function(e){
+    var t = e.target, i = Number(t.getAttribute('data-i'));
+    if (isNaN(i)) return;
+    var f = t.getAttribute('data-f');
+    state.timetable[i][f] = (f==='hour') ? Number(t.value) : t.value;
+    recompute();
+  });
+  $('ttBody').addEventListener('click', function(e){
+    var d = e.target.getAttribute('data-del');
+    if (d===null) return;
+    state.timetable.splice(Number(d),1); renderTimetable(); recompute();
+  });
+  $('addRow').onclick = function(){
+    state.timetable.push({id:'n'+Date.now(), label:'새 칸', hour:12, activity:'outdoor'});
+    renderTimetable(); recompute();
+  };
+  $('resetTt').onclick = function(){
+    state.timetable = E.DEFAULT_TIMETABLE.map(function(s){return Object.assign({},s);});
+    renderTimetable(); recompute();
+  };
+
+  function setSource(src){
+    state.src = src;
+    Array.prototype.forEach.call(document.querySelectorAll('#srcSeg button'), function(b){
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-src')===src));
+    });
+    $('srcLabel').textContent = src==='sample' ? E.SAMPLE.label : '내가 넣은 값';
+    if (src==='sample') $('csvInput').value = E.SAMPLE.hours.map(function(h){return [h.hour,h.pm10v,h.pm25v,h.o3v].join(',');}).join('\n');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#srcSeg button'), function(b){
+    b.onclick = function(){ setSource(b.getAttribute('data-src')); };
+  });
+  $('applyCsv').onclick = function(){
+    var rows = E.parseCsv($('csvInput').value);
+    if (rows.length < 3){ $('csvMsg').textContent = '3줄 이상 필요합니다. 형식을 확인해 주세요.'; return; }
+    state.hours = rows; $('csvMsg').textContent = rows.length + '개 시각을 읽었습니다.';
+    setSource('csv'); recompute();
+  };
+  $('loadSample').onclick = function(){ setSource('sample'); state.hours = E.parseCsv($('csvInput').value); $('csvMsg').textContent='예시 값으로 되돌렸습니다.'; recompute(); };
+
+  $('copyBtn').onclick = function(){
+    var txt = $('notif').textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ $('copyBtn').textContent='복사됨'; setTimeout(function(){$('copyBtn').textContent='문구 복사';},1400); });
+  };
+  $('printBtn').onclick = function(){ window.print(); };
+
+  document.querySelectorAll('.tabs button').forEach(function(b){
+    b.onclick = function(){
+      document.querySelectorAll('.tabs button').forEach(function(x){ x.setAttribute('aria-pressed', String(x===b)); });
+      ['plan','editor','data','about'].forEach(function(k){ $('panel-'+k).hidden = (k!==b.getAttribute('data-tab')); });
+      if (b.getAttribute('data-tab')==='editor') renderTimetable();
+      if (b.getAttribute('data-tab')==='data') $('csvInput').value = $('csvInput').value || '';
+    };
+  });
+
+  setSource('sample');
+  renderTimetable();
+  recompute();
+})();
+</script>
+</body>
+</html>
