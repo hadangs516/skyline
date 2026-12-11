@@ -93,4 +93,30 @@ test('notification text lists the moves and the ventilation hours', () => {
   assert.match(txt, /환기/);
 });
 
+test('PE is judged at PE intensity, not walking intensity', () => {
+  const rows = E.parseCsv('12,84,52,0.036\n13,90,58,0.042\n14,95,61,0.050\n15,88,55,0.044');
+  const pe = E.buildPlan(rows, [{ id: 'pe', label: 'PE', hour: 14, activity: 'hard' }]).slots[0];
+  assert.equal(pe.current, E.suitability(E.gradesOf(rows[2]), 'hard'));
+  assert.ok(pe.score === undefined || pe.score <= E.suitability(E.gradesOf(rows[0]), 'hard'));
+});
+
+test('moves stay inside the school day and never double-book an hour', () => {
+  const plan = E.buildPlan(E.SAMPLE.hours, E.DEFAULT_TIMETABLE);
+  const first = Math.min(...E.DEFAULT_TIMETABLE.map(t => t.hour));
+  const last = Math.max(...E.DEFAULT_TIMETABLE.map(t => t.hour));
+  const outdoorHours = plan.slots.filter(s => s.activity.outdoor && s.action !== 'indoor').map(s => s.recommendedHour);
+  assert.ok(outdoorHours.every(h => h >= first && h <= last));
+  assert.equal(new Set(outdoorHours).size, outdoorHours.length);
+  assert.ok(plan.ventilation.every(v => v.hour >= first && v.hour <= last));
+});
+
+test('a one-point gain is not worth a move', () => {
+  const rows = E.parseCsv('11,40,20,0.020\n12,40,21,0.020');
+  assert.equal(E.buildPlan(rows, [{ id: 'x', label: 'x', hour: 12, activity: 'outdoor' }, { id: 'y', label: 'y', hour: 11, activity: 'indoor' }]).slots[0].action, 'keep');
+});
+
+test('parseCsv reads 09:00 and dated hours', () => {
+  assert.deepEqual(E.parseCsv('09:00,44,22,0.019\n2026-12-11 10:00,41,20,0.024').map(r => r.hour), [9, 10]);
+});
+
 console.log('\n' + passed + ' tests passed');

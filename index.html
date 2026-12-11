@@ -70,24 +70,25 @@
 <header>
   <div class="wrap">
     <h1>하늘선 <span style="font-size:13px;font-weight:400;color:#9fc0da">Skyline</span></h1>
-    <p>오늘의 대기질 수치를 시간표 위에 올려, 야외 활동을 어디로 옮기고 언제 환기할지 정해 주는 학교용 도구입니다.</p>
+    <p data-en="Puts today's air-quality readings on the school timetable and tells teachers which outdoor periods to move and when to open the windows.">오늘의 대기질 수치를 시간표 위에 올려, 야외 활동을 어디로 옮기고 언제 환기할지 정해 주는 학교용 도구입니다.</p>
+    <button id="langBtn" class="noprint" style="margin-top:10px;font-size:12px;padding:4px 10px">English</button>
   </div>
 </header>
-<div class="notice wrap">이 화면의 기본 데이터는 <strong>예시 값</strong>입니다. 실제 운영에는 AirKorea(에어코리아)에서 받은 시간별 측정값을 아래 ‘자료’ 칸에 붙여 넣으면 그 값으로 다시 계산합니다. 이 도구는 교육·기획용이며 의학적 판단을 대신하지 않습니다.</div>
+<div class="notice wrap" data-en="The default data is an <strong>illustrative sample</strong> for a December day in Pohang. For real use, paste hourly AirKorea readings into the Data tab and everything recomputes. A planning aid for teachers, not a medical judgement.">이 화면의 기본 데이터는 <strong>예시 값</strong>입니다. 실제 운영에는 AirKorea(에어코리아)에서 받은 시간별 측정값을 아래 ‘자료’ 칸에 붙여 넣으면 그 값으로 다시 계산합니다. 이 도구는 교육·기획용이며 의학적 판단을 대신하지 않습니다.</div>
 
 <main class="wrap">
   <div class="tabs" role="tablist">
-    <button role="tab" aria-pressed="true" data-tab="plan">오늘의 계획</button>
-    <button role="tab" aria-pressed="false" data-tab="editor">시간표 고치기</button>
-    <button role="tab" aria-pressed="false" data-tab="data">자료 넣기</button>
-    <button role="tab" aria-pressed="false" data-tab="about">근거와 기준</button>
+    <button role="tab" aria-pressed="true" data-tab="plan" data-en="Today's plan">오늘의 계획</button>
+    <button role="tab" aria-pressed="false" data-tab="editor" data-en="Timetable">시간표 고치기</button>
+    <button role="tab" aria-pressed="false" data-tab="data" data-en="Data">자료 넣기</button>
+    <button role="tab" aria-pressed="false" data-tab="about" data-en="How it works">근거와 기준</button>
   </div>
 
   <section class="panel" id="panel-plan">
     <div class="grid">
       <div>
         <div class="card">
-          <h2><span class="num">1</span> 하루 흐름</h2>
+          <h2 data-en="<span class=&quot;num&quot;>1</span> Hour by hour (outdoor score)"><span class="num">1</span> 하루 흐름</h2>
           <div class="chart" id="chart" aria-label="시간별 야외활동 적합도"></div>
           <div class="legend">
             <span><span class="dot" style="background:#1f8a54"></span>80점 이상 하기 좋음</span>
@@ -97,23 +98,23 @@
           </div>
         </div>
         <div class="card" style="margin-top:16px">
-          <h2><span class="num">2</span> 시간표별 결론</h2>
+          <h2 data-en="<span class=&quot;num&quot;>2</span> Period by period"><span class="num">2</span> 시간표별 결론</h2>
           <div class="verdict" id="verdict"></div>
           <ul class="slots" id="slots"></ul>
         </div>
       </div>
       <div>
         <div class="card">
-          <h2><span class="num">3</span> 오늘의 지침</h2>
+          <h2 data-en="<span class=&quot;num&quot;>3</span> Today's guidance"><span class="num">3</span> 오늘의 지침</h2>
           <p id="guidance" style="margin:0 0 10px"></p>
           <div class="kv" id="worstInfo"></div>
         </div>
         <div class="card" style="margin-top:16px">
-          <h2><span class="num">4</span> 학급 알림 문구</h2>
+          <h2 data-en="<span class=&quot;num&quot;>4</span> Class announcement"><span class="num">4</span> 학급 알림 문구</h2>
           <div class="copybox" id="notif"></div>
           <div class="row noprint" style="margin-top:10px">
-            <button class="primary" id="copyBtn">문구 복사</button>
-            <button class="ghost" id="printBtn">카드 인쇄</button>
+            <button class="primary" id="copyBtn" data-en="Copy">문구 복사</button>
+            <button class="ghost" id="printBtn" data-en="Print card">카드 인쇄</button>
           </div>
         </div>
       </div>
@@ -178,11 +179,14 @@
 <footer>하늘선 · 대기질 기반 학교 활동 계획 도구 · 데이터는 이 브라우저 안에서만 계산됩니다.</footer>
 
 <script src="engine.js"></script>
+<script src="i18n-en.js"></script>
 <script>
 (function(){
   var E = window.SkyEngine;
   var state = { hours: E.parseCsv(E.SAMPLE.hours.map(function(h){return [h.hour,h.pm10v,h.pm25v,h.o3v].join(',');}).join('\n')), timetable: E.DEFAULT_TIMETABLE.map(function(s){return Object.assign({},s);}), src:'sample' };
   var $ = function(id){ return document.getElementById(id); };
+  var N = window.SkyEN;
+  var EN = new URLSearchParams(location.search).get('lang') === 'en';
 
   function renderChart(plan){
     var max = 100;
@@ -197,14 +201,20 @@
     return a==='move' ? '시간 이동' : a==='indoor' ? '실내로 변경' : a==='cancel' ? '취소' : '그대로';
   }
 
+  function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
   function renderSlots(plan){
     $('slots').innerHTML = plan.slots.map(function(s){
       var b = s.score !== undefined ? E.band(s.score) : null;
-      var right = s.action==='keep' ? '<span class="pill good">그대로</span>' :
-                  s.action==='move' ? '<span class="pill caution">'+s.slot.hour+'시 → '+s.recommendedHour+'시</span>' :
-                  s.action==='indoor' ? '<span class="pill avoid">실내 종목</span>' :
-                  '<span class="pill avoid">취소</span>';
-      return '<li><div><strong>'+s.slot.label+'</strong> <span class="act">'+s.slot.hour+'시 · '+s.activity.label+'</span><div class="act">'+s.note+'</div></div><div style="text-align:right">'+right+(b?'<div class="act">'+s.score+'점 · '+b.label+'</div>':'')+'</div></li>';
+      var right = s.action==='keep' ? '<span class="pill good">'+(EN?'Keep':'그대로')+'</span>' :
+                  s.action==='move' ? '<span class="pill caution">'+(EN ? N.hour(s.slot.hour)+' → '+N.hour(s.recommendedHour) : s.slot.hour+'시 → '+s.recommendedHour+'시')+'</span>' :
+                  s.action==='indoor' ? '<span class="pill avoid">'+(EN?'Indoor':'실내 종목')+'</span>' :
+                  '<span class="pill avoid">'+(EN?'Cancel':'취소')+'</span>';
+      var name = EN ? N.label(s.slot.label) : s.slot.label;
+      var when = EN ? N.hour(s.slot.hour) + ' · ' + N.act(s.activity.key) : s.slot.hour + '시 · ' + s.activity.label;
+      var note = EN ? N.slotNote(s) : s.note;
+      var scoreLine = b ? (EN ? s.score + ' pts · ' + N.band(b.key) : s.score + '점 · ' + b.label) : '';
+      return '<li><div><strong>'+esc(name)+'</strong> <span class="act">'+when+'</span><div class="act">'+note+'</div></div><div style="text-align:right">'+right+(scoreLine?'<div class="act">'+scoreLine+'</div>':'')+'</div></li>';
     }).join('');
   }
 
@@ -212,16 +222,19 @@
     renderChart(plan);
     var worstSlot = plan.slots.filter(function(s){return s.action!=='keep';}).length;
     var tone = worstSlot===0 ? 'good' : (plan.averageScore>=60?'caution':'avoid');
-    $('verdict').innerHTML = '<strong>' + (worstSlot===0 ? '오늘은 시간표를 그대로 써도 됩니다.' : '바꿀 곳이 ' + worstSlot + '군데 있습니다.') + '</strong><div class="muted">하루 평균 적합도 ' + plan.averageScore + '점 · 환기 추천 ' + plan.ventilation.map(function(v){return v.hour+'시';}).join(', ') + '</div>';
+    var ventTxt = plan.ventilation.map(function(v){ return EN ? N.hour(v.hour) : v.hour+'시'; }).join(', ');
+    $('verdict').innerHTML = EN
+      ? '<strong>' + (worstSlot===0 ? 'Keep today\'s timetable as it is.' : worstSlot + (worstSlot===1?' period needs':' periods need') + ' a change.') + '</strong><div class="muted">Day average ' + plan.averageScore + ' pts · ventilate at ' + ventTxt + '</div>'
+      : '<strong>' + (worstSlot===0 ? '오늘은 시간표를 그대로 써도 됩니다.' : '바꿀 곳이 ' + worstSlot + '군데 있습니다.') + '</strong><div class="muted">하루 평균 적합도 ' + plan.averageScore + '점 · 환기 추천 ' + ventTxt + '</div>';
     $('verdict').className = 'verdict';
     renderSlots(plan);
-    $('guidance').textContent = plan.headline || '측정값이 없어 지침을 만들 수 없습니다.';
+    $('guidance').textContent = EN ? (plan.worst ? N.guidance(plan.worst.key, plan.worst.grade) : 'No readings yet.') : (plan.headline || '측정값이 없어 지침을 만들 수 없습니다.');
     if (plan.worst){
-      $('worstInfo').innerHTML = '<dt>가장 나쁜 항목</dt><dd>' + plan.worst.label + '</dd>' +
-        '<dt>등급</dt><dd><span class="pill '+(['good','ok','caution','avoid'][plan.worst.grade-1])+'">' + E.GRADE_LABEL[plan.worst.grade-1] + '</span></dd>' +
-        '<dt>환기 시간</dt><dd>' + plan.ventilation.map(function(v){return v.hour+'시('+v.score+'점)';}).join(' · ') + '</dd>';
+      $('worstInfo').innerHTML = '<dt>' + (EN?'Driving pollutant':'가장 나쁜 항목') + '</dt><dd>' + (EN ? N.pollutant(plan.worst.key) : plan.worst.label) + '</dd>' +
+        '<dt>' + (EN?'Grade':'등급') + '</dt><dd><span class="pill '+(['good','ok','caution','avoid'][plan.worst.grade-1])+'">' + (EN ? N.grade(plan.worst.grade) : E.GRADE_LABEL[plan.worst.grade-1]) + '</span></dd>' +
+        '<dt>' + (EN?'Ventilate':'환기 시간') + '</dt><dd>' + plan.ventilation.map(function(v){return (EN ? N.hour(v.hour)+' ('+v.score+' pts)' : v.hour+'시('+v.score+'점)');}).join(' · ') + '</dd>';
     }
-    $('notif').textContent = E.notificationText(plan, '오늘');
+    $('notif').textContent = EN ? N.notification(plan) : E.notificationText(plan, '오늘');
     window.__plan = plan;
   }
 
@@ -299,9 +312,18 @@
     };
   });
 
+  function setLang(on){
+    EN = on; N.applyStatic(on);
+    $('langBtn').textContent = on ? '한국어' : 'English';
+    var u = new URL(location.href); if (on) u.searchParams.set('lang','en'); else u.searchParams.delete('lang');
+    history.replaceState(null, '', u);
+    recompute();
+  }
+  $('langBtn').onclick = function(){ setLang(!EN); };
+
   setSource('sample');
   renderTimetable();
-  recompute();
+  setLang(EN);
 })();
 </script>
 </body>

@@ -42,17 +42,41 @@
     return 4;
   }
 
+  // Health weight of a reading, 0..1, rising slowly through 보통 and steeply through 나쁨.
+  // Anchors sit on the official breakpoints; the 매우나쁨 end (2x the 나쁨 limit) is a design choice.
+  var LEVEL_CURVE = {
+    pm10: [[0, 0], [30, 0.05], [80, 0.2], [150, 0.6], [300, 1]],
+    pm25: [[0, 0], [15, 0.05], [35, 0.2], [75, 0.6], [150, 1]],
+    o3: [[0, 0], [0.030, 0.05], [0.090, 0.2], [0.150, 0.6], [0.300, 1]]
+  };
+  // Used when only a grade is known (no concentration).
+  var GRADE_LEVEL = { 1: 0, 2: 0.125, 3: 0.4, 4: 1 };
+
+  function levelOf(pollutant, value) {
+    var c = LEVEL_CURVE[pollutant], v = Number(value);
+    if (!c || !isFinite(v) || v < 0) return null;
+    for (var i = 1; i < c.length; i++) {
+      if (v <= c[i][0]) {
+        var a = c[i - 1], b = c[i];
+        return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return 1;
+  }
+
   /** Weighted exposure 0..1 for one hour and one activity. */
   function hourlyExposure(hourGrades, activityKey) {
     var act = ACTIVITY[activityKey];
     if (!act) throw new Error('unknown activity: ' + activityKey);
     var sum = 0;
+    var levels = hourGrades.levels || {};
     for (var i = 0; i < POLLUTANTS.length; i++) {
       var p = POLLUTANTS[i];
       var g = hourGrades[p.key];
       if (g === null || g === undefined) continue;
       if (g < 1 || g > 4) throw new Error('grade out of range');
-      sum += p.weight * ((g - 1) / 3);
+      var lv = levels[p.key];
+      sum += p.weight * (lv === undefined || lv === null ? GRADE_LEVEL[g] : lv);
     }
     return Math.round(sum * act.intensity * 1000) / 1000;
   }
@@ -75,13 +99,15 @@
    * @param {number} targetHour preferred hour
    * @param {number} window how many hours either side may be shifted
    */
-  function bestHourFor(hours, targetHour, window) {
+  function bestHourFor(hours, targetHour, window, activityKey) {
     var w = window === undefined ? 2 : window;
+    var act = activityKey || 'outdoor';
     var best = null;
     for (var i = 0; i < hours.length; i++) {
       var h = hours[i];
       if (h.hour < targetHour - w || h.hour > targetHour + w) continue;
-      var s = suitability(gradesOf(h), 'outdoor');
+      // Score with the slot's own activity: a PE class breathes more than a walk.
+      var s = suitability(gradesOf(h), act);
       // Prefer the requested hour when scores tie.
       var penalty = Math.abs(h.hour - targetHour) * 0.5;
       var rank = s - penalty;
@@ -92,11 +118,16 @@
 
   function gradesOf(hourRow) {
     if (hourRow.grades) return hourRow.grades;
-    return {
-      pm10: hourRow.pm10 === undefined || hourRow.pm10 === null ? gradeOf('pm10', hourRow.pm10v) : hourRow.pm10,
-      pm25: hourRow.pm25 === undefined || hourRow.pm25 === null ? gradeOf('pm25', hourRow.pm25v) : hourRow.pm25,
-      o3: hourRow.o3 === undefined || hourRow.o3 === null ? gradeOf('o3', hourRow.o3v) : hourRow.o3
-    };
+    function pick(k) {
+      var g = hourRow[k];
+      return g === undefined || g === null ? gradeOf(k, hourRow[k + 'v']) : g;
+    }
+    var out = { pm10: pick('pm10'), pm25: pick('pm25'), o3: pick('o3'), levels: {} };
+    ['pm10', 'pm25', 'o3'].forEach(function (k) {
+      var lv = levelOf(k, hourRow[k + 'v']);
+      if (lv !== null) out.levels[k] = lv;
+    });
+    return out;
   }
 
   /** Worst pollutant of the day drives the headline guidance. */
@@ -150,6 +181,14 @@
       return { hour: h.hour, score: suitability(gradesOf(h), 'outdoor'), grades: gradesOf(h) };
     });
 
+    var MIN_GAIN = 8; // a move has to earn at least this many points, or change the band
+    var first = Infinity, last = -Infinity;
+    (timetable || []).forEach(function (t) { first = Math.min(first, t.hour); last = Math.max(last, t.hour); });
+    // Only search hours when students are at school.
+    var schoolHours = hours.filter(function (h) { return h.hour >= first && h.hour <= last; });
+    // Hours already used by an outdoor period cannot take a second one.
+    var taken = {};
+    (timetable || []).forEach(function (t) { if ((ACTIVITY[t.activity] || ACTIVITY.outdoor).outdoor) taken[t.hour] = true; });
     var slots = (timetable || []).map(function (slot) {
       var act = ACTIVITY[slot.activity] || ACTIVITY.outdoor;
       var atHour = hours.filter(function (h) { return h.hour === slot.hour; })[0];
@@ -157,24 +196,40 @@
       if (!act.outdoor) {
         return { slot: slot, activity: act, current: current, action: 'keep', recommendedHour: slot.hour, note: '실내 활동은 그대로 진행합니다.' };
       }
-      var best = bestHourFor(hours, slot.hour, windowSize);
+      var free = schoolHours.filter(function (h) { return h.hour === slot.hour || !taken[h.hour]; });
+      var best = bestHourFor(free, slot.hour, windowSize, slot.activity);
       if (!best) return { slot: slot, activity: act, current: current, action: 'cancel', recommendedHour: null, note: '시간대 데이터가 없습니다.' };
       if (best.score >= 60) {
+        var worthIt = current === null ||
+          best.score - current >= MIN_GAIN || band(best.score).key !== band(current).key;
+        if (best.shift === 0 || !worthIt) {
+          return { slot: slot, activity: act, current: current, action: 'keep', recommendedHour: slot.hour, score: current,
+            note: current >= 60 ? '이 시간 그대로 진행해도 좋습니다.' : '옮겨도 나아지는 폭이 작아 그대로 둡니다.' };
+        }
+        taken[best.hour] = true;
+        var other = (timetable || []).filter(function (t) { return t !== slot && t.hour === best.hour; })[0];
+        var dir = best.shift < 0 ? Math.abs(best.shift) + '시간 앞당기면' : best.shift + '시간 늦추면';
         return {
-          slot: slot, activity: act, current: current, action: best.shift === 0 ? 'keep' : 'move',
-          recommendedHour: best.hour, score: best.score,
-          note: best.shift === 0 ? '이 시간 그대로 진행해도 좋습니다.' : (best.shift + '시간 옮기면 ' + best.score + '점으로 좋아집니다.')
+          slot: slot, activity: act, current: current, action: 'move',
+          recommendedHour: best.hour, score: best.score, swapWith: other ? other.label : null,
+          note: dir + ' ' + current + '점 → ' + best.score + '점' + (other ? ' (' + other.label + '와 맞바꾸기)' : '') + '.'
         };
       }
       return {
         slot: slot, activity: act, current: current, action: 'indoor', recommendedHour: best.hour, score: best.score,
-        note: '야외는 어렵습니다. 실내 종목으로 바꾸고, 창문은 닫아 두세요.'
+        note: '앞뒤 2시간 안에 ' + act.label + '에 알맞은 시간이 없습니다. 실내 종목으로 바꾸고 창문은 닫아 두세요.'
       };
     });
 
-    // Ventilation: the two best-scoring hours while school is open.
-    var vent = dayScores.slice().sort(function (a, b) { return b.score - a.score; }).slice(0, 2)
-      .sort(function (a, b) { return a.hour - b.hour; });
+    // Ventilation: two hours inside the school day, at least 2 hours apart.
+    var open = dayScores.filter(function (d) { return d.hour >= first && d.hour <= last; });
+    if (!open.length) open = dayScores;
+    var ranked = open.slice().sort(function (a, b) { return b.score - a.score || a.hour - b.hour; });
+    var vent = ranked.slice(0, 1);
+    for (var k = 1; k < ranked.length && vent.length < 2; k++) {
+      if (Math.abs(ranked[k].hour - vent[0].hour) >= 2) vent.push(ranked[k]);
+    }
+    vent.sort(function (a, b) { return a.hour - b.hour; });
 
     var worst = worstPollutant(hours);
     var avg = Math.round(dayScores.reduce(function (s, d) { return s + d.score; }, 0) / (dayScores.length || 1));
@@ -198,8 +253,10 @@
       if (/^[^\d]/.test(t)) return; // header
       var parts = t.split(/[,\t]/).map(function (p) { return p.trim(); });
       if (parts.length < 4) return;
-      var hour = Number(parts[0]);
-      if (!isFinite(hour)) return;
+      // Accept "9", "09:00" and "2026-12-11 09:00" (the hour is the last H or HH before :mm).
+      var m = parts[0].match(/(?:^|\s)(\d{1,2})(?::\d{2})?$/);
+      var hour = m ? Number(m[1]) : NaN;
+      if (!isFinite(hour) || hour > 24) return;
       rows.push({
         hour: hour,
         pm10v: Number(parts[1]),
@@ -221,7 +278,7 @@
       lines.push('오늘은 시간표 그대로 진행해도 괜찮습니다. 환기는 ' + plan.ventilation.map(function (v) { return v.hour + '시'; }).join(', ') + '에 5분씩 하세요.');
     } else {
       moves.forEach(function (s) {
-        if (s.action === 'move') lines.push(s.slot.label + ': ' + s.slot.hour + '시 → ' + s.recommendedHour + '시');
+        if (s.action === 'move') lines.push(s.slot.label + ': ' + s.slot.hour + '시 → ' + s.recommendedHour + '시' + (s.swapWith ? ' (' + s.swapWith + '와 교환)' : ''));
         else if (s.action === 'indoor') lines.push(s.slot.label + ': 야외 대신 실내 종목');
         else lines.push(s.slot.label + ': 취소');
       });
@@ -231,24 +288,19 @@
     return lines.join('\n');
   }
 
-  /** Sample data: 2026-12-11 hourly profile for Pohang, illustrative only. */
+  /** Sample data: an afternoon build-up of fine dust, illustrative only (not measured). */
   var SAMPLE = {
-    label: '예시 데이터 · 포항(12월)',
+    label: '예시 데이터 · 오후에 초미세먼지가 쌓이는 날 (측정값 아님)',
     hours: [
-      { hour: 7, pm10v: 42, pm25v: 19, o3v: 0.012 },
-      { hour: 8, pm10v: 45, pm25v: 21, o3v: 0.014 },
-      { hour: 9, pm10v: 44, pm25v: 22, o3v: 0.019 },
-      { hour: 10, pm10v: 41, pm25v: 20, o3v: 0.024 },
-      { hour: 11, pm10v: 38, pm25v: 18, o3v: 0.029 },
-      { hour: 12, pm10v: 36, pm25v: 17, o3v: 0.033 },
-      { hour: 13, pm10v: 39, pm25v: 18, o3v: 0.041 },
-      { hour: 14, pm10v: 46, pm25v: 22, o3v: 0.052 },
-      { hour: 15, pm10v: 52, pm25v: 26, o3v: 0.061 },
-      { hour: 16, pm10v: 49, pm25v: 24, o3v: 0.048 },
-      { hour: 17, pm10v: 43, pm25v: 20, o3v: 0.030 },
-      { hour: 18, pm10v: 40, pm25v: 19, o3v: 0.018 },
-      { hour: 19, pm10v: 47, pm25v: 24, o3v: 0.011 },
-      { hour: 20, pm10v: 55, pm25v: 29, o3v: 0.009 }
+      { hour: 8, pm10v: 45, pm25v: 22, o3v: 0.012 },
+      { hour: 9, pm10v: 52, pm25v: 28, o3v: 0.018 },
+      { hour: 10, pm10v: 66, pm25v: 38, o3v: 0.024 },
+      { hour: 11, pm10v: 78, pm25v: 45, o3v: 0.030 },
+      { hour: 12, pm10v: 84, pm25v: 52, o3v: 0.036 },
+      { hour: 13, pm10v: 90, pm25v: 58, o3v: 0.042 },
+      { hour: 14, pm10v: 95, pm25v: 61, o3v: 0.050 },
+      { hour: 15, pm10v: 88, pm25v: 55, o3v: 0.044 },
+      { hour: 16, pm10v: 74, pm25v: 43, o3v: 0.031 }
     ]
   };
 
@@ -257,7 +309,7 @@
     { id: 'p2', label: '2교시', hour: 9, activity: 'indoor' },
     { id: 'p3', label: '3교시', hour: 10, activity: 'window' },
     { id: 'p4', label: '4교시', hour: 11, activity: 'indoor' },
-    { id: 'p5', label: '점심·야외', hour: 12, activity: 'outdoor' },
+    { id: 'p5', label: '창체(야외)', hour: 12, activity: 'outdoor' },
     { id: 'p6', label: '5교시', hour: 13, activity: 'indoor' },
     { id: 'p7', label: '6교시 체육', hour: 14, activity: 'hard' },
     { id: 'p8', label: '7교시', hour: 15, activity: 'indoor' }
