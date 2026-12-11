@@ -53,6 +53,8 @@
   }
   function applyStatic(on) {
     document.documentElement.lang = on ? 'en' : 'ko';
+    document.title = on ? 'Skyline — the school timetable, moved by the day\'s air quality'
+                        : '하늘선 — 대기질로 시간표를 고치는 학교 도구';
     Array.prototype.forEach.call(document.querySelectorAll('[data-en]'), function (el) {
       if (!el.hasAttribute('data-ko')) el.setAttribute('data-ko', el.innerHTML);
       el.innerHTML = on ? el.getAttribute('data-en') : el.getAttribute('data-ko');

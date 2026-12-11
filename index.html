@@ -91,10 +91,10 @@
           <h2 data-en="<span class=&quot;num&quot;>1</span> Hour by hour (outdoor score)"><span class="num">1</span> 하루 흐름</h2>
           <div class="chart" id="chart" aria-label="시간별 야외활동 적합도"></div>
           <div class="legend">
-            <span><span class="dot" style="background:#1f8a54"></span>80점 이상 하기 좋음</span>
-            <span><span class="dot" style="background:#6aa84f"></span>60~79 무난</span>
-            <span><span class="dot" style="background:#e0a020"></span>40~59 짧게만</span>
-            <span><span class="dot" style="background:#b3261e"></span>40 미만 피함</span>
+            <span data-en="<span class=&quot;dot&quot; style=&quot;background:#1f8a54&quot;></span>80+ Good to go"><span class="dot" style="background:#1f8a54"></span>80점 이상 하기 좋음</span>
+            <span data-en="<span class=&quot;dot&quot; style=&quot;background:#6aa84f&quot;></span>60–79 Fine"><span class="dot" style="background:#6aa84f"></span>60~79 무난</span>
+            <span data-en="<span class=&quot;dot&quot; style=&quot;background:#e0a020&quot;></span>40–59 Short only"><span class="dot" style="background:#e0a020"></span>40~59 짧게만</span>
+            <span data-en="<span class=&quot;dot&quot; style=&quot;background:#b3261e&quot;></span>Under 40 Avoid"><span class="dot" style="background:#b3261e"></span>40 미만 피함</span>
           </div>
         </div>
         <div class="card" style="margin-top:16px">
@@ -176,9 +176,9 @@
   </section>
 </main>
 
-<footer>하늘선 · 대기질 기반 학교 활동 계획 도구 · 데이터는 이 브라우저 안에서만 계산됩니다.</footer>
+<footer data-en="Skyline · an air-quality aware school activity planner · everything is computed in this browser.">하늘선 · 대기질 기반 학교 활동 계획 도구 · 데이터는 이 브라우저 안에서만 계산됩니다.</footer>
 
-<script src="engine.js"></script>
+<script src="engine.js?v=2"></script>
 <script src="i18n-en.js"></script>
 <script>
 (function(){
@@ -189,11 +189,12 @@
   var EN = new URLSearchParams(location.search).get('lang') === 'en';
 
   function renderChart(plan){
+    $('chart').setAttribute('aria-label', EN ? 'Hourly outdoor score' : '시간별 야외활동 적합도');
     var max = 100;
     $('chart').innerHTML = plan.dayScores.map(function(d){
       var b = E.band(d.score);
       var h = Math.max(6, Math.round(d.score / max * 100));
-      return '<div class="bar '+b.key+'" title="'+d.hour+'시 · '+d.score+'점"><span style="font-size:10px;color:#5c6b7a">'+d.score+'</span><div class="fill" style="height:'+h+'%"></div><span class="hr">'+d.hour+'</span></div>';
+      return '<div class="bar '+b.key+'" title="'+(EN ? N.hour(d.hour)+' · '+d.score+' pts' : d.hour+'시 · '+d.score+'점')+'"><span style="font-size:10px;color:#5c6b7a">'+d.score+'</span><div class="fill" style="height:'+h+'%"></div><span class="hr">'+d.hour+'</span></div>';
     }).join('');
   }
 
