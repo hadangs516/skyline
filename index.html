@@ -123,34 +123,34 @@
 
   <section class="panel" id="panel-editor" hidden>
     <div class="card" id="editorCard">
-      <h2>시간표</h2>
-      <p class="muted">교시와 시각, 활동 강도를 바꾸면 오른쪽 결과가 바로 다시 계산됩니다. 야외·체육 시간만 옮길 곳을 찾습니다.</p>
+      <h2 data-en="Timetable">시간표</h2>
+      <p class="muted" data-en="Change a period, its hour or how hard the activity is and the plan on the right is recomputed. Only outdoor and PE periods are considered for a move.">교시와 시각, 활동 강도를 바꾸면 오른쪽 결과가 바로 다시 계산됩니다. 야외·체육 시간만 옮길 곳을 찾습니다.</p>
       <table>
-        <thead><tr><th>교시</th><th>시각</th><th>활동</th><th></th></tr></thead>
+        <thead><tr><th data-en="Period">교시</th><th data-en="Hour">시각</th><th data-en="Activity">활동</th><th></th></tr></thead>
         <tbody id="ttBody"></tbody>
       </table>
       <div class="row" style="margin-top:10px">
-        <button id="addRow">+ 칸 추가</button>
-        <button id="resetTt" class="ghost">기본 시간표로</button>
+        <button id="addRow" data-en="+ Add a period">+ 칸 추가</button>
+        <button id="resetTt" class="ghost" data-en="Back to the default timetable">기본 시간표로</button>
       </div>
     </div>
   </section>
 
   <section class="panel" id="panel-data" hidden>
     <div class="card" id="dataCard">
-      <h2>측정값</h2>
+      <h2 data-en="Readings">측정값</h2>
       <div class="row" style="margin-bottom:10px">
         <div class="seg" id="srcSeg">
-          <button data-src="sample" aria-pressed="true">예시 데이터</button>
-          <button data-src="csv" aria-pressed="false">직접 붙여넣기</button>
+          <button data-src="sample" aria-pressed="true" data-en="Sample day">예시 데이터</button>
+          <button data-src="csv" aria-pressed="false" data-en="Paste readings">직접 붙여넣기</button>
         </div>
         <span class="muted" id="srcLabel"></span>
       </div>
-      <p class="muted">형식: <span class="kbd">시각,PM-10,PM-2.5,오존</span> — 예: <span class="kbd">9,44,22,0.019</span>. 머리글 줄은 자동으로 건너뜁니다. 농도는 ㎍/㎥, 오존은 ppm입니다.</p>
+      <p class="muted" data-en="Format: &lt;span class=&quot;kbd&quot;&gt;hour,PM-10,PM-2.5,ozone&lt;/span&gt; — for example &lt;span class=&quot;kbd&quot;&gt;9,44,22,0.019&lt;/span&gt;. A header row is skipped. Concentrations in ㎍/㎥, ozone in ppm.">형식: <span class="kbd">시각,PM-10,PM-2.5,오존</span> — 예: <span class="kbd">9,44,22,0.019</span>. 머리글 줄은 자동으로 건너뜁니다. 농도는 ㎍/㎥, 오존은 ppm입니다.</p>
       <textarea id="csvInput" spellcheck="false" aria-label="측정값 붙여넣기"></textarea>
       <div class="row" style="margin-top:10px">
-        <button class="primary" id="applyCsv">이 값으로 계산</button>
-        <button class="ghost" id="loadSample">예시 값 불러오기</button>
+        <button class="primary" id="applyCsv" data-en="Plan with these readings">이 값으로 계산</button>
+        <button class="ghost" id="loadSample" data-en="Load the sample day">예시 값 불러오기</button>
         <span id="csvMsg" class="muted"></span>
       </div>
     </div>
@@ -158,20 +158,20 @@
 
   <section class="panel" id="panel-about" hidden>
     <div class="card">
-      <h2>계산 방식</h2>
-      <p>야외 노출은 세 오염물질의 <strong>등급</strong>을 가중 평균한 뒤 활동 강도를 곱해 0~1로 만들고, 100에서 빼 적합도 점수로 씁니다.</p>
+      <h2 data-en="How the numbers are made">계산 방식</h2>
+      <p data-en="Each reading becomes a health weight between 0 and 1 along a curve that passes through the Ministry of Environment breakpoints, interpolated in between — so 16 ㎍/㎥ and 35 ㎍/㎥ of PM-2.5 no longer score the same. The three weights are summed, multiplied by the activity intensity, and subtracted from 100 to give the suitability score.">측정값은 환경부 기준점을 지나는 곡선으로 0~1의 건강 가중치가 됩니다(기준점 사이는 보간). 그래서 초미세먼지 16㎍/㎥와 35㎍/㎥이 같은 점수가 되지 않습니다. 세 오염물질 가중치를 더한 뒤 활동 강도를 곱해 노출을 만들고, 100에서 빼 적합도 점수로 씁니다.</p>
       <dl class="kv">
-        <dt>가중치</dt><dd>초미세먼지 0.45 · 미세먼지 0.35 · 오존 0.20</dd>
-        <dt>활동 강도</dt><dd>실내 0.25 · 창가 0.55 · 야외 1.0 · 격한 운동 1.45</dd>
-        <dt>등급 기준</dt><dd>PM-10 30/80/150 · PM-2.5 15/35/75 · O₃ 0.030/0.090/0.150</dd>
-        <dt>시간 이동</dt><dd>요청한 시각 ±2시간 안에서 옮길 곳을 찾고, 점수가 같으면 원래 시각을 택합니다(멀수록 0.5점 감점).</dd>
-        <dt>환기</dt><dd>하루 중 적합도가 가장 높은 두 시간을 고릅니다.</dd>
+        <dt data-en="Weights">가중치</dt><dd data-en="PM-2.5 0.45 · PM-10 0.35 · ozone 0.20">초미세먼지 0.45 · 미세먼지 0.35 · 오존 0.20</dd>
+        <dt data-en="Activity intensity">활동 강도</dt><dd data-en="indoor 0.25 · window-side 0.55 · outdoor 1.0 · hard exercise 1.45">실내 0.25 · 창가 0.55 · 야외 1.0 · 격한 운동 1.45</dd>
+        <dt data-en="Breakpoints">등급 기준</dt><dd>PM-10 30/80/150 · PM-2.5 15/35/75 · O₃ 0.030/0.090/0.150</dd>
+        <dt data-en="Moving a period">시간 이동</dt><dd data-en="Only inside school hours and within ±2 hours of the original time, only when the move earns at least 8 points or changes the band, with 0.5 points off per hour of distance.">학교 수업 시간 안에서, 원래 시각 ±2시간 안에서만 옮깁니다. 8점 이상 좋아지거나 등급이 바뀔 때만 옮기고, 멀수록 1시간당 0.5점씩 감점합니다.</dd>
+        <dt data-en="Ventilation">환기</dt><dd data-en="The two best hours inside the school day, at least two hours apart.">학교 수업 시간 안에서 적합도가 가장 높은 두 시간을 2시간 이상 띄워 고릅니다.</dd>
       </dl>
-      <p class="muted" style="margin-top:12px">등급 기준은 환경부 대기질 지수(AirKorea) 4단계를 따랐습니다. 학교 상황(학생 수, 실내 공기청정기 유무 등)은 반영하지 않으므로, 최종 결정은 담당 교사가 합니다.</p>
+      <p class="muted" style="margin-top:12px" data-en="Breakpoints follow the Ministry of Environment / AirKorea four-step scale. The activity intensities and the top end of the very-unhealthy range are my own design choices. School conditions such as class size or air purifiers are not modelled, so the teacher makes the final call.">등급 기준은 환경부·AirKorea 4단계입니다. 활동 강도와 '매우나쁨'의 상단 값은 제가 정한 설계값입니다. 학생 수나 공기청정기 유무 같은 학교 상황은 반영하지 않으므로 최종 결정은 담당 교사가 합니다.</p>
     </div>
     <div class="card" style="margin-top:16px">
-      <h2>만든 사람과 쓰임</h2>
-      <p class="muted">2026년 unihacks 출품작. 한지유(포항)가 만들었습니다. 화면 하나로 끝나도록 외부 서버 없이 동작하고, 자료를 넣지 않아도 예시 값으로 전 과정을 확인할 수 있습니다.</p>
+      <h2 data-en="Who made it, and how it is meant to be used">만든 사람과 쓰임</h2>
+      <p class="muted" data-en="An entry for unihacks 2026 by Jiyu Han (Pohang, Korea). It runs as one page with no server, and the sample day lets you walk through the whole flow without pasting any readings.">2026년 unihacks 출품작. 한지유(포항)가 만들었습니다. 외부 서버 없이 한 화면으로 동작하고, 자료를 넣지 않아도 예시 값으로 전 과정을 확인할 수 있습니다.</p>
     </div>
   </section>
 </main>
@@ -247,14 +247,14 @@
   function renderTimetable(){
     $('ttBody').innerHTML = state.timetable.map(function(s, i){
       var opts = Object.keys(E.ACTIVITY).map(function(k){
-        return '<option value="'+k+'"'+(s.activity===k?' selected':'')+'>'+E.ACTIVITY[k].label+'</option>';
+        return '<option value="'+k+'"'+(s.activity===k?' selected':'')+'>'+(EN ? N.act(k) : E.ACTIVITY[k].label)+'</option>';
       }).join('');
       var hours = '';
-      for (var h=7; h<=21; h++) hours += '<option value="'+h+'"'+(s.hour===h?' selected':'')+'>'+h+'시</option>';
-      return '<tr><td><input data-i="'+i+'" data-f="label" value="'+s.label.replace(/"/g,'&quot;')+'" style="width:100%;font:inherit;border:1px solid #dde5ec;border-radius:7px;padding:5px 6px"></td>'+
+      for (var h=7; h<=21; h++) hours += '<option value="'+h+'"'+(s.hour===h?' selected':'')+'>'+(EN ? N.hour(h) : h+'시')+'</option>';
+      return '<tr><td><input data-i="'+i+'" data-f="label" value="'+(EN ? N.label(s.label) : s.label).replace(/"/g,'&quot;')+'" style="width:100%;font:inherit;border:1px solid #dde5ec;border-radius:7px;padding:5px 6px"></td>'+
              '<td><select data-i="'+i+'" data-f="hour">'+hours+'</select></td>'+
              '<td><select data-i="'+i+'" data-f="activity">'+opts+'</select></td>'+
-             '<td><button class="ghost" data-del="'+i+'" aria-label="삭제">×</button></td></tr>';
+             '<td><button class="ghost" data-del="'+i+'" aria-label="'+(EN?'Delete':'삭제')+'">×</button></td></tr>';
     }).join('');
   }
 
@@ -284,7 +284,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('#srcSeg button'), function(b){
       b.setAttribute('aria-pressed', String(b.getAttribute('data-src')===src));
     });
-    $('srcLabel').textContent = src==='sample' ? E.SAMPLE.label : '내가 넣은 값';
+    $('srcLabel').textContent = src==='sample'
+      ? (EN ? 'Sample day · fine dust building up through the afternoon (illustrative, not measured)' : E.SAMPLE.label)
+      : (EN ? 'My readings' : '내가 넣은 값');
     if (src==='sample') $('csvInput').value = E.SAMPLE.hours.map(function(h){return [h.hour,h.pm10v,h.pm25v,h.o3v].join(',');}).join('\n');
   }
   Array.prototype.forEach.call(document.querySelectorAll('#srcSeg button'), function(b){
@@ -315,6 +317,7 @@
 
   function setLang(on){
     EN = on; N.applyStatic(on);
+    renderTimetable();
     $('langBtn').textContent = on ? '한국어' : 'English';
     var u = new URL(location.href); if (on) u.searchParams.set('lang','en'); else u.searchParams.delete('lang');
     history.replaceState(null, '', u);
